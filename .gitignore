@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+dist/
+.next/
+out/
+
+# Local environment files (never commit)
+.env
+.env.*
+!.env.example
+
+# Local agent tooling installed on this machine
+.agents/
+.claude/
+skills-lock.json
+
+# OS / editor
+.DS_Store
+*.log
