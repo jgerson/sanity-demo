@@ -4,7 +4,7 @@ A personal learning project: a small knowledge base built with [Sanity](https://
 
 ## Live
 
-- Site: https://sanity-demo.vercel.app (Vercel, redeploys on every push to `main`)
+- Site: https://sanity-demo-virid.vercel.app (Vercel, redeploys on every push to `main`)
 - Studio: https://jeremy-kb.sanity.studio (deploy with `cd studio && npx sanity deploy`)
 
 ## Layout
