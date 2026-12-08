@@ -14,6 +14,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const studioUrl =
+  process.env.NEXT_PUBLIC_SANITY_STUDIO_URL ?? "https://jeremy-kb.sanity.studio";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export const metadata: Metadata = {
@@ -47,6 +49,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
           {children}
         </main>
+        <footer className="border-t border-zinc-200 dark:border-zinc-800">
+          <div className="mx-auto max-w-3xl px-6 py-4 text-sm text-zinc-500">
+            Content managed in{" "}
+            <a href={studioUrl} className="underline hover:text-zinc-700 dark:hover:text-zinc-300">
+              Sanity Studio
+            </a>
+          </div>
+        </footer>
       </body>
     </html>
   );

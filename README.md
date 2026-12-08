@@ -2,6 +2,11 @@
 
 A personal learning project: a small knowledge base built with [Sanity](https://www.sanity.io) and [Next.js](https://nextjs.org). It is not affiliated with any company or product; it exists to explore how a Sanity Studio and a Next.js front end work together.
 
+## Live
+
+- Site: https://sanity-demo.vercel.app (Vercel, redeploys on every push to `main`)
+- Studio: https://jeremy-kb.sanity.studio (deploy with `cd studio && npx sanity deploy`)
+
 ## Layout
 
 ```
