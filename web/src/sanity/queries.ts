@@ -55,3 +55,21 @@ export const ARTICLE_SLUGS_QUERY = defineQuery(`
 export const CATEGORY_SLUGS_QUERY = defineQuery(`
   *[_type == "category" && defined(slug.current)]{ "slug": slug.current }
 `);
+
+export const SEARCH_QUERY = defineQuery(`
+  *[_type == "article" && defined(slug.current)
+    && [title, summary, pt::text(body), tags[]] match $term]
+  | score(
+      boost(title match $term, 3),
+      boost(tags[] match $term, 2),
+      summary match $term,
+      pt::text(body) match $term
+    )
+  | order(_score desc) [0...20] {
+    _id,
+    title,
+    "slug": slug.current,
+    summary,
+    "category": category->{ title, "slug": slug.current }
+  }
+`);

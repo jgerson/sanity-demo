@@ -33,7 +33,14 @@ cp .env.example .env.local                # project ID and dataset (public value
 npm run dev                               # site at http://localhost:3000
 ```
 
-The site has three routes: `/` (categories and recent articles), `/categories/[slug]` and `/articles/[slug]`.
+Routes:
+
+- `/`: categories and recent articles
+- `/categories/[slug]`: articles in a category
+- `/articles/[slug]`: a single article, with tags and related articles
+- `/search?q=...`: full-text search across titles, summaries, body text and tags
+
+Article and category pages for content that exists at build time are prerendered; pages cache Sanity data for about a minute. Set `NEXT_PUBLIC_SITE_URL` to the public site URL in production so canonical and Open Graph URLs are absolute.
 
 ## Type generation
 

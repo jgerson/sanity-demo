@@ -346,6 +346,20 @@ export type CATEGORY_SLUGS_QUERY_RESULT = Array<{
   slug: string;
 }>;
 
+// Source: ../web/src/sanity/queries.ts
+// Variable: SEARCH_QUERY
+// Query: *[_type == "article" && defined(slug.current)    && [title, summary, pt::text(body), tags[]] match $term]  | score(      boost(title match $term, 3),      boost(tags[] match $term, 2),      summary match $term,      pt::text(body) match $term    )  | order(_score desc) [0...20] {    _id,    title,    "slug": slug.current,    summary,    "category": category->{ title, "slug": slug.current }  }
+export type SEARCH_QUERY_RESULT = Array<{
+  _id: string;
+  title: string | null;
+  slug: string;
+  summary: string | null;
+  category: {
+    title: string | null;
+    slug: string | null;
+  } | null;
+}>;
+
 // Query TypeMap
 declare global {
   interface SanityQueries {
@@ -355,6 +369,7 @@ declare global {
     '\n  *[_type == "article" && slug.current == $slug][0] {\n    _id,\n    title,\n    summary,\n    body,\n    tags,\n    publishedAt,\n    _updatedAt,\n    "category": category->{ title, "slug": slug.current },\n    "related": relatedArticles[]->{ _id, title, "slug": slug.current }\n  }\n': ARTICLE_QUERY_RESULT;
     '\n  *[_type == "article" && defined(slug.current)]{ "slug": slug.current }\n': ARTICLE_SLUGS_QUERY_RESULT;
     '\n  *[_type == "category" && defined(slug.current)]{ "slug": slug.current }\n': CATEGORY_SLUGS_QUERY_RESULT;
+    '\n  *[_type == "article" && defined(slug.current)\n    && [title, summary, pt::text(body), tags[]] match $term]\n  | score(\n      boost(title match $term, 3),\n      boost(tags[] match $term, 2),\n      summary match $term,\n      pt::text(body) match $term\n    )\n  | order(_score desc) [0...20] {\n    _id,\n    title,\n    "slug": slug.current,\n    summary,\n    "category": category->{ title, "slug": slug.current }\n  }\n': SEARCH_QUERY_RESULT;
   }
 }
 // Lets @sanity/client releases that predate the global registry read it too

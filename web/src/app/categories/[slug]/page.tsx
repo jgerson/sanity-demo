@@ -1,10 +1,31 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { getCategory } from "@/sanity/fetch";
+import { getCategory, getCategorySlugs } from "@/sanity/fetch";
 
-async function Category({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export async function generateStaticParams() {
+  const slugs = await getCategorySlugs();
+  return slugs.filter((s): s is { slug: string } => Boolean(s.slug));
+}
+
+export async function generateMetadata(
+  props: PageProps<"/categories/[slug]">,
+): Promise<Metadata> {
+  const { slug } = await props.params;
+  const category = await getCategory(slug);
+  if (!category) return {};
+  const title = category.title ?? "Category";
+  const description = category.description ?? undefined;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/categories/${slug}` },
+    openGraph: { title, description, url: `/categories/${slug}` },
+  };
+}
+
+export default async function CategoryPage(props: PageProps<"/categories/[slug]">) {
+  const { slug } = await props.params;
   const category = await getCategory(slug);
   if (!category) notFound();
 
@@ -40,13 +61,5 @@ async function Category({ params }: { params: Promise<{ slug: string }> }) {
         </ul>
       )}
     </div>
-  );
-}
-
-export default function CategoryPage(props: PageProps<"/categories/[slug]">) {
-  return (
-    <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
-      <Category params={props.params} />
-    </Suspense>
   );
 }

@@ -1,11 +1,32 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PortableText } from "next-sanity";
-import { Suspense } from "react";
-import { getArticle } from "@/sanity/fetch";
+import { getArticle, getArticleSlugs } from "@/sanity/fetch";
 
-async function Article({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export async function generateStaticParams() {
+  const slugs = await getArticleSlugs();
+  return slugs.filter((s): s is { slug: string } => Boolean(s.slug));
+}
+
+export async function generateMetadata(
+  props: PageProps<"/articles/[slug]">,
+): Promise<Metadata> {
+  const { slug } = await props.params;
+  const article = await getArticle(slug);
+  if (!article) return {};
+  const title = article.title ?? "Article";
+  const description = article.summary ?? undefined;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/articles/${slug}` },
+    openGraph: { type: "article", title, description, url: `/articles/${slug}` },
+  };
+}
+
+export default async function ArticlePage(props: PageProps<"/articles/[slug]">) {
+  const { slug } = await props.params;
   const article = await getArticle(slug);
   if (!article) notFound();
 
@@ -29,7 +50,7 @@ async function Article({ params }: { params: Promise<{ slug: string }> }) {
       </div>
 
       {Array.isArray(article.body) && (
-        <div className="prose-like space-y-4 leading-7">
+        <div className="space-y-4 leading-7 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
           <PortableText value={article.body} />
         </div>
       )}
@@ -37,11 +58,13 @@ async function Article({ params }: { params: Promise<{ slug: string }> }) {
       {article.tags && article.tags.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {article.tags.map((tag) => (
-            <li
-              key={tag}
-              className="rounded-full bg-zinc-200 px-3 py-1 text-xs dark:bg-zinc-800"
-            >
-              {tag}
+            <li key={tag}>
+              <Link
+                href={`/search?q=${encodeURIComponent(tag)}`}
+                className="rounded-full bg-zinc-200 px-3 py-1 text-xs hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+              >
+                {tag}
+              </Link>
             </li>
           ))}
         </ul>
@@ -66,13 +89,5 @@ async function Article({ params }: { params: Promise<{ slug: string }> }) {
         Last updated {new Date(article._updatedAt).toLocaleDateString("en-US")}
       </p>
     </article>
-  );
-}
-
-export default function ArticlePage(props: PageProps<"/articles/[slug]">) {
-  return (
-    <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
-      <Article params={props.params} />
-    </Suspense>
   );
 }
