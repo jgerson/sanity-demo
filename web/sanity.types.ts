@@ -253,6 +253,56 @@ export type AllSanitySchemaTypes =
   | SanityImageAsset
   | Geopoint;
 
+// Source: ../web/src/lib/copilot.ts
+// Variable: HYBRID_SEARCH
+// Query: *[_type == "article" && defined(slug.current)]  | score(      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),      text::semanticSimilarity($q)    )  | order(_score desc)[0...6] {  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)}
+export type HYBRID_SEARCH_RESULT = Array<{
+  slug: string;
+  title: string | null;
+  summary: string | null;
+  category: string | null;
+  text: string;
+}>;
+
+// Source: ../web/src/lib/copilot.ts
+// Variable: KEYWORD_SEARCH
+// Query: *[_type == "article" && defined(slug.current) && [title, summary, pt::text(body), tags[]] match text::query($q)]  | score(boost(title match text::query($q), 3), boost(tags[] match text::query($q), 2), pt::text(body) match text::query($q))  | order(_score desc)[0...6] {  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)}
+export type KEYWORD_SEARCH_RESULT = Array<{
+  slug: string;
+  title: string | null;
+  summary: string | null;
+  category: string | null;
+  text: string;
+}>;
+
+// Source: ../web/src/lib/copilot.ts
+// Variable: READ_ARTICLE
+// Query: *[_type == "article" && slug.current == $slug][0] {    "slug": slug.current, title, summary, "category": category->title, tags, "text": pt::text(body),    "related": relatedArticles[]->{ "slug": slug.current, title }  }
+export type READ_ARTICLE_RESULT = {
+  slug: string | null;
+  title: string | null;
+  summary: string | null;
+  category: string | null;
+  tags: Array<string> | null;
+  text: string;
+  related: Array<{
+    slug: string | null;
+    title: string | null;
+  }> | null;
+} | null;
+
+// Source: ../web/src/lib/copilot.ts
+// Variable: LIST_CATEGORIES
+// Query: *[_type == "category" && defined(slug.current)] | order(title asc) {    title, description,    "articles": *[_type == "article" && references(^._id) && defined(slug.current)] | order(title asc) { "slug": slug.current, title }  }
+export type LIST_CATEGORIES_RESULT = Array<{
+  title: string | null;
+  description: string | null;
+  articles: Array<{
+    slug: string;
+    title: string | null;
+  }>;
+}>;
+
 // Source: ../web/src/sanity/queries.ts
 // Variable: CATEGORIES_QUERY
 // Query: *[_type == "category" && defined(slug.current)] | order(title asc) {    _id,    title,    "slug": slug.current,    description,    "articleCount": count(*[_type == "article" && references(^._id)])  }
@@ -363,6 +413,10 @@ export type SEARCH_QUERY_RESULT = Array<{
 // Query TypeMap
 declare global {
   interface SanityQueries {
+    '\n  *[_type == "article" && defined(slug.current)]\n  | score(\n      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),\n      text::semanticSimilarity($q)\n    )\n  | order(_score desc)[0...6] {\n  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)\n}\n': HYBRID_SEARCH_RESULT;
+    '\n  *[_type == "article" && defined(slug.current) && [title, summary, pt::text(body), tags[]] match text::query($q)]\n  | score(boost(title match text::query($q), 3), boost(tags[] match text::query($q), 2), pt::text(body) match text::query($q))\n  | order(_score desc)[0...6] {\n  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)\n}\n': KEYWORD_SEARCH_RESULT;
+    '\n  *[_type == "article" && slug.current == $slug][0] {\n    "slug": slug.current, title, summary, "category": category->title, tags, "text": pt::text(body),\n    "related": relatedArticles[]->{ "slug": slug.current, title }\n  }\n': READ_ARTICLE_RESULT;
+    '\n  *[_type == "category" && defined(slug.current)] | order(title asc) {\n    title, description,\n    "articles": *[_type == "article" && references(^._id) && defined(slug.current)] | order(title asc) { "slug": slug.current, title }\n  }\n': LIST_CATEGORIES_RESULT;
     '\n  *[_type == "category" && defined(slug.current)] | order(title asc) {\n    _id,\n    title,\n    "slug": slug.current,\n    description,\n    "articleCount": count(*[_type == "article" && references(^._id)])\n  }\n': CATEGORIES_QUERY_RESULT;
     '\n  *[_type == "article" && defined(slug.current)] | order(coalesce(publishedAt, _createdAt) desc) [0...10] {\n    _id,\n    title,\n    "slug": slug.current,\n    summary,\n    "category": category->{ title, "slug": slug.current }\n  }\n': RECENT_ARTICLES_QUERY_RESULT;
     '\n  *[_type == "category" && slug.current == $slug][0] {\n    _id,\n    title,\n    description,\n    "articles": *[_type == "article" && references(^._id) && defined(slug.current)] | order(title asc) {\n      _id,\n      title,\n      "slug": slug.current,\n      summary\n    }\n  }\n': CATEGORY_QUERY_RESULT;
