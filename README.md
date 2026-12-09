@@ -4,8 +4,8 @@ A personal learning project: a small knowledge base built with [Sanity](https://
 
 ## Live
 
-- Site: https://sanity-demo-virid.vercel.app (Vercel, redeploys on every push to `main`)
-- Studio: https://jeremy-kb.sanity.studio (deploy with `cd studio && npx sanity deploy`)
+- Site: https://sanity-demo-virid.vercel.app (Vercel, redeploys on every push to `main`; protected by a shared password, see [Password gate](#password-gate))
+- Studio: https://jeremy-kb.sanity.studio (requires a Sanity login; deploy with `cd studio && npx sanity deploy`)
 
 ## How it works
 
@@ -19,8 +19,9 @@ A personal learning project: a small knowledge base built with [Sanity](https://
 
 ```
 .
-├── studio/   # Sanity Studio (standalone, runs on http://localhost:3333)
-└── web/      # Next.js App Router site (runs on http://localhost:3000)
+├── studio/   # Sanity Studio (standalone; hosted on Sanity)
+├── web/      # Next.js App Router site (hosted on Vercel)
+└── docs/     # Architecture diagram
 ```
 
 The Studio is kept standalone rather than embedded in the Next.js app.
@@ -34,7 +35,7 @@ Schema files live in `studio/schemaTypes/`.
 
 ## Running locally
 
-Requires Node.js 22.12 or newer.
+For development only; the live addresses are listed above. Requires Node.js 22.12 or newer.
 
 ```bash
 cd studio && npm install && npm run dev   # Studio at http://localhost:3333
@@ -52,6 +53,7 @@ Routes:
 - `/categories/[slug]`: articles in a category
 - `/articles/[slug]`: a single article, with tags and related articles
 - `/search?q=...`: full-text search across titles, summaries, body text and tags
+- `/login`: the password page (only active when `SITE_PASSWORD` is set)
 
 Article and category pages for content that exists at build time are prerendered; pages cache Sanity data for about a minute. Set `NEXT_PUBLIC_SITE_URL` to the public site URL in production so canonical and Open Graph URLs are absolute.
 
@@ -65,12 +67,12 @@ cd studio && npm run typegen
 
 ## Credentials
 
-No tokens or secrets are committed. The Sanity project ID and dataset name are public identifiers. Local `.env*` files are git-ignored; if you add a read token later (for live preview), keep it in `web/.env.local`.
+No tokens or secrets are committed. The Sanity project ID and dataset name are public identifiers.
+
+The one secret is the site password (`SITE_PASSWORD`). It is stored as a sensitive environment variable in the Vercel project and, for local development, in `web/.env.local`, which is git-ignored like all local `.env*` files. Any future secret, such as a Sanity read token for live preview, belongs in the same places.
 
 ## Password gate
 
-The site can be locked behind a single shared password. Set `SITE_PASSWORD` in
-the Vercel project's environment variables (or in `web/.env.local` locally);
-leave it unset to make the site public. `web/src/proxy.ts` sends visitors
-without the cookie to `/login`; the cookie holds a hash, not the password.
-The password itself is never stored in this repo.
+The site is locked behind a single shared password. Set `SITE_PASSWORD` in the Vercel project's environment variables (or in `web/.env.local` locally) and leave it unset to make the site public. After changing it in Vercel, redeploy for it to take effect; this signs everyone out.
+
+`web/src/proxy.ts` sends visitors without a valid cookie to `/login`. The login form sets an httpOnly cookie for 30 days that holds a hash of the password, not the password itself. This hides the website only: published content in a public Sanity dataset can still be read through Sanity's API.
