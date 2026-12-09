@@ -66,3 +66,11 @@ cd studio && npm run typegen
 ## Credentials
 
 No tokens or secrets are committed. The Sanity project ID and dataset name are public identifiers. Local `.env*` files are git-ignored; if you add a read token later (for live preview), keep it in `web/.env.local`.
+
+## Password gate
+
+The site can be locked behind a single shared password. Set `SITE_PASSWORD` in
+the Vercel project's environment variables (or in `web/.env.local` locally);
+leave it unset to make the site public. `web/src/proxy.ts` sends visitors
+without the cookie to `/login`; the cookie holds a hash, not the password.
+The password itself is never stored in this repo.
