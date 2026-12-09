@@ -31,30 +31,56 @@ export const metadata: Metadata = {
   },
 };
 
+function Logo() {
+  return (
+    <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4.5 w-4.5" aria-hidden="true">
+          <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H15v12H5.5A1.5 1.5 0 0 0 4 16.5v-12Z" strokeLinejoin="round" />
+          <path d="M4 16.5A1.5 1.5 0 0 0 5.5 18H15v-3" strokeLinejoin="round" />
+          <path d="M7.5 7h4M7.5 10h3" strokeLinecap="round" />
+        </svg>
+      </span>
+      <span>Knowledge Base</span>
+    </Link>
+  );
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-100">
-        <header className="border-b border-zinc-200 dark:border-zinc-800">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">
-            <Link href="/" className="font-semibold">
-              Knowledge Base
+      <body className="flex min-h-full flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <header className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white/85 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/85">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <Logo />
+            <div className="hidden sm:block">
+              <SearchForm variant="header" />
+            </div>
+            <Link
+              href="/search"
+              aria-label="Search"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 sm:hidden dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5" aria-hidden="true">
+                <circle cx="8.5" cy="8.5" r="5.5" />
+                <path d="m13 13 4 4" strokeLinecap="round" />
+              </svg>
             </Link>
-            <SearchForm compact />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
-          {children}
-        </main>
-        <footer className="border-t border-zinc-200 dark:border-zinc-800">
-          <div className="mx-auto max-w-3xl px-6 py-4 text-sm text-zinc-500">
-            Content managed in{" "}
-            <a href={studioUrl} className="underline hover:text-zinc-700 dark:hover:text-zinc-300">
-              Sanity Studio
-            </a>
+        <main className="flex-1">{children}</main>
+        <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p>Knowledge Base · a personal Sanity + Next.js project</p>
+            <p>
+              Content managed in{" "}
+              <a href={studioUrl} className="font-medium text-brand-600 hover:underline dark:text-brand-200">
+                Sanity Studio
+              </a>
+            </p>
           </div>
         </footer>
       </body>

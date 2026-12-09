@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ArticleCard } from "@/components/ArticleCard";
 import { Suspense } from "react";
 import { SearchForm } from "@/components/SearchForm";
 import { searchArticles } from "@/sanity/fetch";
@@ -36,25 +36,10 @@ async function Results({
           ? `No articles match “${query}”.`
           : `${results.length} result${results.length === 1 ? "" : "s"} for “${query}”`}
       </p>
-      <ul className="space-y-4">
+      <ul className="grid gap-3">
         {results.map((article) => (
           <li key={article._id}>
-            <Link
-              href={`/articles/${article.slug}`}
-              className="font-medium hover:underline"
-            >
-              {article.title}
-            </Link>
-            {article.category?.title && (
-              <span className="ml-2 text-sm text-zinc-500">
-                in {article.category.title}
-              </span>
-            )}
-            {article.summary && (
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                {article.summary}
-              </p>
-            )}
+            <ArticleCard {...article} />
           </li>
         ))}
       </ul>
@@ -64,8 +49,8 @@ async function Results({
 
 export default function SearchPage(props: PageProps<"/search">) {
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Search</h1>
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
+      <h1 className="text-3xl font-bold tracking-tight">Search</h1>
       <Suspense fallback={<SearchForm />}>
         <Results searchParams={props.searchParams} />
       </Suspense>
