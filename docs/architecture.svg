@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" width="1120" height="560" role="img" aria-label="Content flows from you through the Studio into the Content Lake, and the site reads it for readers. Code flows from your Mac to GitHub to Vercel, which hosts the site; the Studio is deployed from your Mac to Sanity.">
+        <style>
+svg{--bg:#f3f5fa;--ink:#0b1f4b;--soft:#4a5878;--edge:#c9d1e3;--lane:#eef1f8;--box:#ffffff;--acc2:#fde7ef}
+@media (prefers-color-scheme: dark){svg{--bg:#0d1117;--ink:#e8ecf7;--soft:#a9b4cf;--edge:#2a3a66;--lane:#0b173a;--box:#132251;--acc2:#3a0d22}}
+.bg{fill:var(--bg)}
+.ink{color:var(--ink)}
+text{font-family:"Red Hat Text",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--ink)}
+.t{font:700 15px -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--ink)}
+.s{font-size:12.5px;fill:var(--soft)}
+.lab{font-size:12.5px;font-weight:500;paint-order:stroke;stroke:var(--lane);stroke-width:5px;stroke-linejoin:round}
+.lane{fill:var(--lane);stroke:var(--edge)}
+.lanet{font:700 13px -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--soft)}
+.bx{fill:var(--box);stroke:var(--edge);stroke-width:1.5}
+.hub{fill:var(--acc2);stroke:#e0115f;stroke-width:2}
+.ln{stroke:var(--ink);stroke-width:1.8;fill:none}
+.ln.a{stroke:#e0115f;stroke-width:2.4}
+.ln.d{stroke-dasharray:5 5}
+.lock{fill:#e0115f}
+</style>
+<title>How the Knowledge Base works</title>
+<rect class="bg" x="0" y="0" width="1120" height="560"/>
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e0115f"/></marker>
+          <g id="lk"><rect x="-6" y="-2" width="12" height="9" rx="1.5" class="lock"/><path d="M-3.5 -2v-3a3.5 3.5 0 0 1 7 0v3" stroke="#e0115f" stroke-width="1.8" fill="none"/></g>
+        </defs>
+
+        <rect class="lane" x="10" y="20" width="1100" height="230" rx="12"/>
+        <text class="lanet" x="30" y="46">Content: changes whenever you publish, no deploy needed</text>
+        <rect class="lane" x="10" y="290" width="1100" height="250" rx="12"/>
+        <text class="lanet" x="30" y="528">Code: changes when you push to GitHub or run a deploy</text>
+
+        <g class="ink">
+          <!-- top row -->
+          <rect class="bx" x="30" y="90" width="140" height="96" rx="10"/>
+          <text class="t" x="100" y="128" text-anchor="middle">You</text>
+          <text class="s" x="100" y="150" text-anchor="middle">the only editor</text>
+
+          <rect class="bx" x="240" y="80" width="200" height="116" rx="10"/>
+          <text class="t" x="340" y="112" text-anchor="middle">Sanity Studio</text>
+          <text class="s" x="340" y="134" text-anchor="middle">jeremy-kb.sanity.studio</text>
+          <text class="s" x="340" y="154" text-anchor="middle">forms built from the schema</text>
+          <use href="#lk" x="268" y="178"/><text class="s" x="282" y="184">Sanity login required</text>
+
+          <rect class="hub" x="505" y="70" width="205" height="136" rx="12"/>
+          <text class="t" x="607" y="104" text-anchor="middle">Content Lake</text>
+          <text class="s" x="607" y="126" text-anchor="middle">Sanity's database</text>
+          <text class="s" x="607" y="146" text-anchor="middle">project iq44uw6j · production</text>
+          <text class="s" x="607" y="166" text-anchor="middle">3 categories, 6 articles</text>
+          <text class="s" x="607" y="188" text-anchor="middle">drafts private, published public</text>
+
+          <rect class="bx" x="810" y="80" width="170" height="116" rx="10"/>
+          <text class="t" x="895" y="112" text-anchor="middle">Website</text>
+          <text class="s" x="895" y="134" text-anchor="middle">Next.js, read-only</text>
+          <text class="s" x="895" y="154" text-anchor="middle">sanity-demo-virid</text>
+          <text class="s" x="895" y="172" text-anchor="middle">.vercel.app</text>
+
+          <rect class="bx" x="1010" y="98" width="86" height="80" rx="10"/>
+          <text class="t" x="1053" y="134" text-anchor="middle">Readers</text>
+          <text class="s" x="1053" y="154" text-anchor="middle">anyone</text>
+
+          <line class="ln" x1="170" y1="138" x2="236" y2="138" marker-end="url(#ar)"/>
+          <text class="lab" x="203" y="128" text-anchor="middle">edits</text>
+          <line class="ln a" x1="440" y1="138" x2="501" y2="138" marker-end="url(#arA)"/>
+          <text class="lab" x="471" y="128" text-anchor="middle">publishes</text>
+          <line class="ln a" x1="710" y1="138" x2="806" y2="138" marker-end="url(#arA)"/>
+          <text class="lab" x="758" y="128" text-anchor="middle">GROQ query</text>
+          <text class="lab" x="758" y="160" text-anchor="middle">cached ~1 min</text>
+          <line class="ln" x1="980" y1="138" x2="1006" y2="138" marker-end="url(#ar)"/>
+
+          <!-- bottom row -->
+          <rect class="bx" x="30" y="350" width="300" height="150" rx="10"/>
+          <text class="t" x="50" y="380">Your Mac</text>
+          <text class="s" x="50" y="402">~/projects/jeremy</text>
+          <text class="s" x="50" y="428">studio/  schema, Studio config</text>
+          <text class="s" x="50" y="448">web/  pages, GROQ queries</text>
+          <text class="s" x="50" y="474">npm run typegen: schema + queries</text>
+          <text class="s" x="50" y="492">→ web/sanity.types.ts</text>
+
+          <rect class="bx" x="440" y="380" width="200" height="96" rx="10"/>
+          <text class="t" x="540" y="414" text-anchor="middle">GitHub</text>
+          <text class="s" x="540" y="436" text-anchor="middle">jgerson/sanity-demo</text>
+          <use href="#lk" x="490" y="456"/><text class="s" x="504" y="462">only you can push</text>
+
+          <rect class="bx" x="810" y="380" width="170" height="96" rx="10"/>
+          <text class="t" x="895" y="414" text-anchor="middle">Vercel</text>
+          <text class="s" x="895" y="436" text-anchor="middle">builds web/, hosts site</text>
+          <use href="#lk" x="845" y="456"/><text class="s" x="859" y="462">only you</text>
+
+          <line class="ln" x1="330" y1="428" x2="436" y2="428" marker-end="url(#ar)"/>
+          <text class="lab" x="383" y="418" text-anchor="middle">git push</text>
+          <line class="ln" x1="640" y1="428" x2="806" y2="428" marker-end="url(#ar)"/>
+          <text class="lab" x="723" y="418" text-anchor="middle">push to main</text>
+          <text class="lab" x="723" y="450" text-anchor="middle">auto-deploys</text>
+          <line class="ln" x1="895" y1="380" x2="895" y2="200" marker-end="url(#ar)"/>
+          <text class="lab" x="905" y="300">serves</text>
+          <path class="ln d" d="M230 350 L230 270 L330 270 L330 200" marker-end="url(#ar)"/>
+          <text class="lab" x="340" y="236">npx sanity deploy</text>
+        </g>
+      </svg>

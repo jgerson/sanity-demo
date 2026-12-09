@@ -7,6 +7,14 @@ A personal learning project: a small knowledge base built with [Sanity](https://
 - Site: https://sanity-demo-virid.vercel.app (Vercel, redeploys on every push to `main`)
 - Studio: https://jeremy-kb.sanity.studio (deploy with `cd studio && npx sanity deploy`)
 
+## How it works
+
+![Diagram: the Studio publishes content to Sanity's Content Lake and the Next.js site reads it; code goes from the local repo to GitHub to Vercel, and the Studio is deployed separately with npx sanity deploy](docs/architecture.svg)
+
+- **Content** (top): editors work in the Studio, which writes to the Content Lake. The site only reads published content from it, with GROQ queries cached for about a minute. Publishing needs no deploy.
+- **Code** (bottom): pushing to `main` on GitHub makes Vercel rebuild and serve the site from `web/`.
+- **Dashed arrow**: the Studio is not deployed by GitHub or Vercel. After changing anything in `studio/` (schema, config, plugins), run `npx sanity deploy` from `studio/` to build it locally and upload it to Sanity's hosting.
+
 ## Layout
 
 ```
