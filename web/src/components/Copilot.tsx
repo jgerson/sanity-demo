@@ -13,11 +13,18 @@ type Turn = { q: string; answer: string; steps: Step[]; cites: Record<string, So
   seconds?: number; error?: string; notice?: string; finished?: boolean };
 
 const TAG_RE = /\[(A\d+)\]/g;
-const SUGGESTIONS = [
-  "How do I set up Slack?",
-  "I can't log in to my account. What should I do?",
-  "What topics does this knowledge base cover?",
-];
+const SUGGESTIONS =
+  process.env.NEXT_PUBLIC_SANITY_DATASET === "nextcloud"
+    ? [
+        "How do I share a folder with someone outside my company?",
+        "My calendar doesn't show up on my iPhone. How do I fix it?",
+        "I lost my phone with my 2FA app. How do I get back in?",
+      ]
+    : [
+        "How do I set up Slack?",
+        "I can't log in to my account. What should I do?",
+        "What topics does this knowledge base cover?",
+      ];
 
 export const OPEN_COPILOT_EVENT = "open-copilot";
 

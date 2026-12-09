@@ -18,6 +18,7 @@ const geistMono = Geist_Mono({
 const studioUrl =
   process.env.NEXT_PUBLIC_SANITY_STUDIO_URL ?? "https://jeremy-kb.sanity.studio";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -77,7 +78,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Copilot />
         <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p>Knowledge Base · a personal Sanity + Next.js project</p>
+            <div className="space-y-1">
+              <p>Knowledge Base · a personal Sanity + Next.js project</p>
+              {dataset === "nextcloud" && (
+                <p className="max-w-xl text-xs">
+                  Articles adapted from the{" "}
+                  <a href="https://docs.nextcloud.com/server/latest/user_manual/en/" className="underline hover:text-brand-600">
+                    Nextcloud User Manual
+                  </a>
+                  , © Nextcloud contributors,{" "}
+                  <a href="https://creativecommons.org/licenses/by/3.0/" className="underline hover:text-brand-600">
+                    CC BY 3.0
+                  </a>
+                  . Not affiliated with or endorsed by Nextcloud.
+                </p>
+              )}
+            </div>
             <p>
               Content managed in{" "}
               <a href={studioUrl} className="font-medium text-brand-600 hover:underline dark:text-brand-200">
