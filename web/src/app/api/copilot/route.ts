@@ -1,5 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { after } from "next/server";
 import { copilotEnabled, runCopilot, type CopilotEvent } from "@/lib/copilot";
+import { flushLangfuse, newTrace } from "@/lib/langfuse";
 
 // The password gate in src/proxy.ts runs before this route, so only signed-in visitors reach it.
 export const maxDuration = 60;
@@ -24,12 +26,14 @@ export async function POST(req: Request) {
     return Response.json({ error: "Ask a question." }, { status: 400 });
   }
 
+  // Send the Langfuse trace once the streamed response has finished, before the function is frozen.
+  after(flushLangfuse);
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
       const emit = (e: CopilotEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
       try {
-        await runCopilot(messages, emit);
+        await newTrace({ tags: ["copilot"], metadata: { dataset: process.env.NEXT_PUBLIC_SANITY_DATASET } }, () => runCopilot(messages, emit));
       } catch (e) {
         console.error(JSON.stringify({ copilot: "error", error: String(e).slice(0, 500) }));
         emit({ type: "error", message: "The copilot ran into a problem. Please try again." });

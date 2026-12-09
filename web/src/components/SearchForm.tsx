@@ -1,9 +1,12 @@
 export function SearchForm({
   defaultValue,
   variant = "page",
+  mode,
 }: {
   defaultValue?: string;
   variant?: "page" | "header" | "hero";
+  /** Keeps the chosen search mode when searching again from the results page. */
+  mode?: string;
 }) {
   const id = `search-${variant}`;
   const input = {
@@ -31,6 +34,7 @@ export function SearchForm({
         <circle cx="8.5" cy="8.5" r="5.5" />
         <path d="m13 13 4 4" strokeLinecap="round" />
       </svg>
+      {mode && <input type="hidden" name="mode" value={mode} />}
       <input
         id={id}
         name="q"

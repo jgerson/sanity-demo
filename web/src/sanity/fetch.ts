@@ -7,7 +7,9 @@ import {
   CATEGORY_QUERY,
   CATEGORY_SLUGS_QUERY,
   RECENT_ARTICLES_QUERY,
+  HYBRID_SEARCH_QUERY,
   SEARCH_QUERY,
+  SEMANTIC_SEARCH_QUERY,
 } from "./queries";
 
 // Cached reads of published content. With `cacheComponents` enabled in
@@ -38,19 +40,32 @@ export async function getArticle(slug: string) {
   return client.fetch(ARTICLE_QUERY, { slug });
 }
 
-export async function searchArticles(query: string) {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("article");
-  // Prefix-match every word, e.g. "verif email" -> "verif* email*"
+export type SearchMode = "keyword" | "semantic" | "hybrid";
+export const SEARCH_MODES: SearchMode[] = ["keyword", "semantic", "hybrid"];
+
+/** The GROQ query and parameters a search runs, so the page (and Langfuse) can show exactly what went to Sanity. */
+export function searchPlan(query: string, mode: SearchMode) {
+  if (mode === "semantic") return { groq: SEMANTIC_SEARCH_QUERY, params: { q: query } };
+  if (mode === "hybrid") return { groq: HYBRID_SEARCH_QUERY, params: { q: query } };
+  // Keyword: prefix-match every word, e.g. "verif email" -> "verif* email*"
   const term = query
     .trim()
     .split(/\s+/)
     .filter(Boolean)
     .map((word) => `${word.replace(/[*"]/g, "")}*`)
     .join(" ");
-  if (!term) return [];
-  return client.fetch(SEARCH_QUERY, { term });
+  return { groq: SEARCH_QUERY, params: { term } };
+}
+
+export async function searchArticles(query: string, mode: SearchMode = "keyword") {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("article");
+  if (!query.trim()) return [];
+  if (mode === "semantic") return client.fetch(SEMANTIC_SEARCH_QUERY, { q: query });
+  if (mode === "hybrid") return client.fetch(HYBRID_SEARCH_QUERY, { q: query });
+  const { params } = searchPlan(query, "keyword");
+  return client.fetch(SEARCH_QUERY, params as { term: string });
 }
 
 // Slugs for build-time prerendering. Uses the API directly (not the CDN)

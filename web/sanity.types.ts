@@ -255,8 +255,9 @@ export type AllSanitySchemaTypes =
 
 // Source: ../web/src/lib/copilot.ts
 // Variable: HYBRID_SEARCH
-// Query: *[_type == "article" && defined(slug.current)]  | score(      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),      text::semanticSimilarity($q)    )  | order(_score desc)[0...6] {  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)}
+// Query: *[_type == "article" && defined(slug.current)]  | score(      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),      text::semanticSimilarity($q)    )  | order(_score desc)[0...6] {  _score, "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)}
 export type HYBRID_SEARCH_RESULT = Array<{
+  _score: number;
   slug: string;
   title: string | null;
   summary: string | null;
@@ -266,8 +267,9 @@ export type HYBRID_SEARCH_RESULT = Array<{
 
 // Source: ../web/src/lib/copilot.ts
 // Variable: KEYWORD_SEARCH
-// Query: *[_type == "article" && defined(slug.current) && [title, summary, pt::text(body), tags[]] match text::query($q)]  | score(boost(title match text::query($q), 3), boost(tags[] match text::query($q), 2), pt::text(body) match text::query($q))  | order(_score desc)[0...6] {  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)}
+// Query: *[_type == "article" && defined(slug.current) && [title, summary, pt::text(body), tags[]] match text::query($q)]  | score(boost(title match text::query($q), 3), boost(tags[] match text::query($q), 2), pt::text(body) match text::query($q))  | order(_score desc)[0...6] {  _score, "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)}
 export type KEYWORD_SEARCH_RESULT = Array<{
+  _score: number;
   slug: string;
   title: string | null;
   summary: string | null;
@@ -398,9 +400,40 @@ export type CATEGORY_SLUGS_QUERY_RESULT = Array<{
 
 // Source: ../web/src/sanity/queries.ts
 // Variable: SEARCH_QUERY
-// Query: *[_type == "article" && defined(slug.current)    && [title, summary, pt::text(body), tags[]] match $term]  | score(      boost(title match $term, 3),      boost(tags[] match $term, 2),      summary match $term,      pt::text(body) match $term    )  | order(_score desc) [0...20] {    _id,    title,    "slug": slug.current,    summary,    "category": category->{ title, "slug": slug.current }  }
+// Query: *[_type == "article" && defined(slug.current)    && [title, summary, pt::text(body), tags[]] match $term]  | score(      boost(title match $term, 3),      boost(tags[] match $term, 2),      summary match $term,      pt::text(body) match $term    )  | order(_score desc) [0...20] {    _id,    _score,    title,    "slug": slug.current,    summary,    "category": category->{ title, "slug": slug.current }  }
 export type SEARCH_QUERY_RESULT = Array<{
   _id: string;
+  _score: number;
+  title: string | null;
+  slug: string;
+  summary: string | null;
+  category: {
+    title: string | null;
+    slug: string | null;
+  } | null;
+}>;
+
+// Source: ../web/src/sanity/queries.ts
+// Variable: SEMANTIC_SEARCH_QUERY
+// Query: *[_type == "article" && defined(slug.current)]  | score(text::semanticSimilarity($q))  | order(_score desc) [0...10] {    _id,    _score,    title,    "slug": slug.current,    summary,    "category": category->{ title, "slug": slug.current }  }
+export type SEMANTIC_SEARCH_QUERY_RESULT = Array<{
+  _id: string;
+  _score: number;
+  title: string | null;
+  slug: string;
+  summary: string | null;
+  category: {
+    title: string | null;
+    slug: string | null;
+  } | null;
+}>;
+
+// Source: ../web/src/sanity/queries.ts
+// Variable: HYBRID_SEARCH_QUERY
+// Query: *[_type == "article" && defined(slug.current)]  | score(      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),      text::semanticSimilarity($q)    )  | order(_score desc) [0...10] {    _id,    _score,    title,    "slug": slug.current,    summary,    "category": category->{ title, "slug": slug.current }  }
+export type HYBRID_SEARCH_QUERY_RESULT = Array<{
+  _id: string;
+  _score: number;
   title: string | null;
   slug: string;
   summary: string | null;
@@ -413,8 +446,8 @@ export type SEARCH_QUERY_RESULT = Array<{
 // Query TypeMap
 declare global {
   interface SanityQueries {
-    '\n  *[_type == "article" && defined(slug.current)]\n  | score(\n      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),\n      text::semanticSimilarity($q)\n    )\n  | order(_score desc)[0...6] {\n  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)\n}\n': HYBRID_SEARCH_RESULT;
-    '\n  *[_type == "article" && defined(slug.current) && [title, summary, pt::text(body), tags[]] match text::query($q)]\n  | score(boost(title match text::query($q), 3), boost(tags[] match text::query($q), 2), pt::text(body) match text::query($q))\n  | order(_score desc)[0...6] {\n  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)\n}\n': KEYWORD_SEARCH_RESULT;
+    '\n  *[_type == "article" && defined(slug.current)]\n  | score(\n      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),\n      text::semanticSimilarity($q)\n    )\n  | order(_score desc)[0...6] {\n  _score, "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)\n}\n': HYBRID_SEARCH_RESULT;
+    '\n  *[_type == "article" && defined(slug.current) && [title, summary, pt::text(body), tags[]] match text::query($q)]\n  | score(boost(title match text::query($q), 3), boost(tags[] match text::query($q), 2), pt::text(body) match text::query($q))\n  | order(_score desc)[0...6] {\n  _score, "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)\n}\n': KEYWORD_SEARCH_RESULT;
     '\n  *[_type == "article" && slug.current == $slug][0] {\n    "slug": slug.current, title, summary, "category": category->title, tags, "text": pt::text(body),\n    "related": relatedArticles[]->{ "slug": slug.current, title }\n  }\n': READ_ARTICLE_RESULT;
     '\n  *[_type == "category" && defined(slug.current)] | order(title asc) {\n    title, description,\n    "articles": *[_type == "article" && references(^._id) && defined(slug.current)] | order(title asc) { "slug": slug.current, title }\n  }\n': LIST_CATEGORIES_RESULT;
     '\n  *[_type == "category" && defined(slug.current)] | order(title asc) {\n    _id,\n    title,\n    "slug": slug.current,\n    description,\n    "articleCount": count(*[_type == "article" && references(^._id)])\n  }\n': CATEGORIES_QUERY_RESULT;
@@ -423,7 +456,9 @@ declare global {
     '\n  *[_type == "article" && slug.current == $slug][0] {\n    _id,\n    title,\n    summary,\n    body,\n    tags,\n    publishedAt,\n    _updatedAt,\n    "category": category->{ title, "slug": slug.current },\n    "related": relatedArticles[]->{ _id, title, "slug": slug.current }\n  }\n': ARTICLE_QUERY_RESULT;
     '\n  *[_type == "article" && defined(slug.current)]{ "slug": slug.current }\n': ARTICLE_SLUGS_QUERY_RESULT;
     '\n  *[_type == "category" && defined(slug.current)]{ "slug": slug.current }\n': CATEGORY_SLUGS_QUERY_RESULT;
-    '\n  *[_type == "article" && defined(slug.current)\n    && [title, summary, pt::text(body), tags[]] match $term]\n  | score(\n      boost(title match $term, 3),\n      boost(tags[] match $term, 2),\n      summary match $term,\n      pt::text(body) match $term\n    )\n  | order(_score desc) [0...20] {\n    _id,\n    title,\n    "slug": slug.current,\n    summary,\n    "category": category->{ title, "slug": slug.current }\n  }\n': SEARCH_QUERY_RESULT;
+    '\n  *[_type == "article" && defined(slug.current)\n    && [title, summary, pt::text(body), tags[]] match $term]\n  | score(\n      boost(title match $term, 3),\n      boost(tags[] match $term, 2),\n      summary match $term,\n      pt::text(body) match $term\n    )\n  | order(_score desc) [0...20] {\n    _id,\n    _score,\n    title,\n    "slug": slug.current,\n    summary,\n    "category": category->{ title, "slug": slug.current }\n  }\n': SEARCH_QUERY_RESULT;
+    '\n  *[_type == "article" && defined(slug.current)]\n  | score(text::semanticSimilarity($q))\n  | order(_score desc) [0...10] {\n    _id,\n    _score,\n    title,\n    "slug": slug.current,\n    summary,\n    "category": category->{ title, "slug": slug.current }\n  }\n': SEMANTIC_SEARCH_QUERY_RESULT;
+    '\n  *[_type == "article" && defined(slug.current)]\n  | score(\n      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),\n      text::semanticSimilarity($q)\n    )\n  | order(_score desc) [0...10] {\n    _id,\n    _score,\n    title,\n    "slug": slug.current,\n    summary,\n    "category": category->{ title, "slug": slug.current }\n  }\n': HYBRID_SEARCH_QUERY_RESULT;
   }
 }
 // Lets @sanity/client releases that predate the global registry read it too

@@ -67,6 +67,40 @@ export const SEARCH_QUERY = defineQuery(`
     )
   | order(_score desc) [0...20] {
     _id,
+    _score,
+    title,
+    "slug": slug.current,
+    summary,
+    "category": category->{ title, "slug": slug.current }
+  }
+`);
+
+// Semantic search: ranks every article by meaning using Sanity Dataset Embeddings. It never filters, so it always
+// returns the closest matches, even for unrelated queries.
+export const SEMANTIC_SEARCH_QUERY = defineQuery(`
+  *[_type == "article" && defined(slug.current)]
+  | score(text::semanticSimilarity($q))
+  | order(_score desc) [0...10] {
+    _id,
+    _score,
+    title,
+    "slug": slug.current,
+    summary,
+    "category": category->{ title, "slug": slug.current }
+  }
+`);
+
+// Hybrid search: meaning plus BM25 keyword relevance in one score(). Keyword hits are halved so short titles don't
+// swamp semantic matches. The copilot's search tool uses the same query.
+export const HYBRID_SEARCH_QUERY = defineQuery(`
+  *[_type == "article" && defined(slug.current)]
+  | score(
+      boost([title, summary, pt::text(body), tags[]] match text::query($q), 0.5),
+      text::semanticSimilarity($q)
+    )
+  | order(_score desc) [0...10] {
+    _id,
+    _score,
     title,
     "slug": slug.current,
     summary,
