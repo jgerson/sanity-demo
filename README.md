@@ -118,10 +118,16 @@ workspace per dataset.
 
 No tokens or secrets are committed. The Sanity project ID and dataset name are public identifiers.
 
-The one secret is the site password (`SITE_PASSWORD`). It is stored as a sensitive environment variable in the Vercel project and, for local development, in `web/.env.local`, which is git-ignored like all local `.env*` files. Any future secret, such as a Sanity read token for live preview, belongs in the same places.
+Secrets are stored as sensitive environment variables in the Vercel project and, for local development, in `web/.env.local`, which is git-ignored like all local `.env*` files:
+
+- `SITE_PASSWORD`: the site password.
+- `SANITY_API_READ_TOKEN`: a Sanity **Viewer** (read-only) token, so the site can read a private dataset. Create it in sanity.io/manage → API → Tokens. It is used only by server code (`web/src/sanity/client.ts` imports `server-only`) and never reaches the browser; never give it a `NEXT_PUBLIC_` name. Without it the site reads anonymously, which only works while the dataset is public.
+- `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`: tracing (optional).
+
+Dataset visibility: a public dataset lets anyone with the project ID read its published documents through the API, and run semantic queries against the project's quota. With the token set, the dataset can be private: `npx sanity dataset visibility set <dataset> private` (from `studio/`). The Studio is unaffected, because editors sign in.
 
 ## Password gate
 
 The site is locked behind a single shared password. Set `SITE_PASSWORD` in the Vercel project's environment variables (or in `web/.env.local` locally) and leave it unset to make the site public. After changing it in Vercel, redeploy for it to take effect; this signs everyone out.
 
-`web/src/proxy.ts` sends visitors without a valid cookie to `/login`. The login form sets an httpOnly cookie for 30 days that holds a hash of the password, not the password itself. This hides the website only: published content in a public Sanity dataset can still be read through Sanity's API.
+`web/src/proxy.ts` sends visitors without a valid cookie to `/login`. The login form sets an httpOnly cookie for 30 days that holds a hash of the password, not the password itself. This hides the website only; whether the content can be read through Sanity's API depends on the dataset's visibility (see Credentials).
