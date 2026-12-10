@@ -92,6 +92,7 @@ Set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` (for ex
 
 - Each copilot question: an agent trace with a generation per Claude call (prompt, tool definitions, response, tokens), a tool observation per tool call, and inside it a retriever observation with the GROQ query, parameters, dataset, timing and returned slugs and scores.
 - Each site search: a trace tagged `site-search` and the mode, with the same retriever observation.
+- Sessions: a copilot conversation (until "New chat") is one session, from an anonymous ID the chat panel sends. A visitor's searches are one session, from an anonymous `kb_visit` cookie set in `proxy.ts` that expires after 30 idle minutes. Neither identifies anyone.
 
 The setup follows the pattern in `web/src/lib/langfuse-setup.ts` and `web/src/lib/langfuse.ts`.
 

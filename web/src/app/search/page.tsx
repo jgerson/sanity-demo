@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { after, connection } from "next/server";
 import { Suspense } from "react";
 import { ArticleCard } from "@/components/ArticleCard";
@@ -34,12 +35,14 @@ const tidy = (groq: string) => groq.replace(/^\n+|\s+$/g, "").replace(/^ {2}/gm,
 async function runSearch(query: string, mode: SearchMode) {
   // Tracing creates random span IDs, so this must render per request, never during prerendering.
   await connection();
+  const visit = (await cookies()).get("kb_visit")?.value;
+  const sessionId = visit && /^[0-9a-f-]{36}$/i.test(visit) ? `visit-${visit}` : undefined;
   const plan = searchPlan(query, mode);
   const { dataset, projectId, apiVersion } = client.config();
   const endpoint = `https://${projectId}.apicdn.sanity.io/v${apiVersion}/data/query/${dataset}`;
   after(flushLangfuse);
   const t0 = performance.now();
-  const results = await newTrace({ tags: ["site-search", mode], metadata: { dataset } }, () =>
+  const results = await newTrace({ tags: ["site-search", mode], sessionId, metadata: { dataset } }, () =>
     tracedGroq(`site-search-${mode}`, { groq: tidy(plan.groq), params: plan.params, dataset: dataset ?? "", endpoint, mode },
       () => searchArticles(query, mode),
       (rows) => rows.map((r) => ({ slug: r.slug, title: r.title, score: r._score }))),
