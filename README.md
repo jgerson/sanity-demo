@@ -44,7 +44,7 @@ cd studio && npm install && npm run dev   # Studio at http://localhost:3333
 
 ```bash
 cd web && npm install
-cp .env.example .env.local                # project ID and dataset (public values, no secrets)
+cp .env.example .env.local                # project ID and dataset; add SANITY_API_READ_TOKEN for a private dataset
 npm run dev                               # site at http://localhost:3000
 ```
 
@@ -53,8 +53,9 @@ Routes:
 - `/`: categories and recent articles
 - `/categories/[slug]`: articles in a category
 - `/articles/[slug]`: a single article, with tags and related articles
-- `/search?q=...`: full-text search across titles, summaries, body text and tags
+- `/search?q=...&mode=...`: search across titles, summaries, body text and tags; `mode` is `keyword` (default), `semantic` or `hybrid` (see [Search modes](#search-modes))
 - `/login`: the password page (only active when `SITE_PASSWORD` is set)
+- `/api/copilot`: the AI copilot's streaming endpoint (see [AI copilot](#ai-copilot))
 
 Article and category pages for content that exists at build time are prerendered; pages cache Sanity data for about a minute. Set `NEXT_PUBLIC_SITE_URL` to the public site URL in production so canonical and Open Graph URLs are absolute.
 
@@ -125,6 +126,8 @@ Secrets are stored as sensitive environment variables in the Vercel project and,
 - `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`: tracing (optional).
 
 Dataset visibility: a public dataset lets anyone with the project ID read its published documents through the API, and run semantic queries against the project's quota. With the token set, the dataset can be private: `npx sanity dataset visibility set <dataset> private` (from `studio/`). The Studio is unaffected, because editors sign in.
+
+Current state: `nextcloud` (the live site) is **private**, so the site reads it with the token and anonymous API queries return nothing. `production` is still public. Images and files are public in either case; only documents are protected.
 
 ## Password gate
 
