@@ -4,13 +4,20 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { defineQuery } from "next-sanity";
+import { startActiveObservation, startObservation } from "@langfuse/tracing";
 import { client } from "@/sanity/client";
+import type { LIST_CATEGORIES_RESULT, READ_ARTICLE_RESULT } from "../../sanity.types";
+import { assistantMessage, promptOf, tracedGroq, usageOf } from "./langfuse";
 
 export type Source = { slug: string; title: string; category: string | null; summary: string | null };
 
 export type CopilotEvent =
   | { type: "step"; tool: string; input: Record<string, unknown>; results: number; ms: number;
-      returned: { tag: string; title: string }[]; method?: "hybrid" | "keyword" }
+      returned: { tag: string; title: string; score?: number }[]; method?: "hybrid" | "keyword";
+      // What actually went to Sanity, shown in the panel so every tool call is traceable.
+      sanity: { endpoint: string; dataset: string; groq: string; params: Record<string, unknown>; fallbackReason?: string };
+      // Text Claude wrote before deciding to call the tool, if any.
+      reasoning?: string }
   | { type: "text"; delta: string }
   | { type: "citations"; items: Record<string, Source> }
   | { type: "notice"; message: string }
@@ -22,6 +29,8 @@ const MODEL =
 const MAX_TOKENS = 2000;
 const MAX_TURNS = 5;
 const SOFT_DEADLINE_MS = 50_000;
+
+export const copilotModel = MODEL;
 
 export const copilotEnabled = Boolean(
   process.env.ANTHROPIC_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL,
@@ -38,7 +47,7 @@ async function llm(): Promise<Anthropic> {
 // ---- Sanity queries ----------------------------------------------------------------------------------------------
 
 const PROJECTION = `{
-  "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)
+  _score, "slug": slug.current, title, summary, "category": category->title, "text": pt::text(body)
 }`;
 
 // Meaning (dataset embeddings) plus keywords. Keyword hits are halved so short titles don't swamp semantic matches.
@@ -72,14 +81,32 @@ const LIST_CATEGORIES = defineQuery(`
   }
 `);
 
-type Row = { slug: string | null; title: string | null; summary: string | null; category: string | null; text: string | null };
+type Row = { _score?: number; slug: string | null; title: string | null; summary: string | null; category: string | null; text: string | null };
 
-async function searchArticles(q: string): Promise<{ rows: Row[]; method: "hybrid" | "keyword" }> {
+const { projectId, dataset, apiVersion, useCdn } = client.config();
+const ENDPOINT = `https://${projectId}.${useCdn ? "apicdn" : "api"}.sanity.io/v${apiVersion}/data/query/${dataset}`;
+const tidy = (groq: string) => groq.replace(/^\n+|\s+$/g, "").replace(/^ {2}/gm, "");
+const sanityCall = (groq: string, params: Record<string, unknown>, fallbackReason?: string) =>
+  ({ endpoint: ENDPOINT, dataset: dataset ?? "", groq: tidy(groq), params, ...(fallbackReason ? { fallbackReason } : {}) });
+
+// Every Sanity read goes through here: it runs the GROQ query and records it in Langfuse as a retriever observation.
+function groq<T>(name: string, query: string, params: Record<string, unknown>, mode?: string): Promise<T> {
+  const call = sanityCall(query, params);
+  return tracedGroq(name, { ...call, mode }, () => client.fetch<T>(query, params), (r) =>
+    Array.isArray(r)
+      ? r.map((x) => ({ slug: x?.slug ?? undefined, title: x?.title ?? undefined, score: x?._score ?? undefined }))
+      : r && typeof r === "object" ? { slug: (r as { slug?: string }).slug, title: (r as { title?: string }).title } : r);
+}
+
+async function searchArticles(q: string) {
   try {
-    return { rows: await client.fetch<Row[]>(HYBRID_SEARCH, { q }), method: "hybrid" };
+    const rows = await groq<Row[]>("sanity-hybrid-search", HYBRID_SEARCH, { q }, "hybrid");
+    return { rows, method: "hybrid" as const, sanity: sanityCall(HYBRID_SEARCH, { q }) };
   } catch (e) {
-    console.warn(JSON.stringify({ copilot: "semantic search failed, using keywords", error: String(e).slice(0, 300) }));
-    return { rows: await client.fetch<Row[]>(KEYWORD_SEARCH, { q }), method: "keyword" };
+    const reason = String((e as Error).message ?? e).slice(0, 200);
+    console.warn(JSON.stringify({ copilot: "semantic search failed, using keywords", error: reason }));
+    const rows = await groq<Row[]>("sanity-keyword-search", KEYWORD_SEARCH, { q }, "keyword");
+    return { rows, method: "keyword" as const, sanity: sanityCall(KEYWORD_SEARCH, { q }, reason) };
   }
 }
 
@@ -122,7 +149,18 @@ Rules:
 // ---- The agent loop ------------------------------------------------------------------------------------------------
 
 export async function runCopilot(messages: Anthropic.MessageParam[], emit: (e: CopilotEvent) => void): Promise<void> {
+  const last = messages.at(-1);
+  const question = typeof last?.content === "string" ? last.content : "";
+  return startActiveObservation("answer-copilot-question", async (agent) => {
+    agent.update({ input: question, metadata: { model: MODEL, dataset, earlierMessages: messages.length - 1 } });
+    const answer = await copilotLoop(messages, emit);
+    agent.update({ output: answer || null });
+  }, { asType: "agent" });
+}
+
+async function copilotLoop(messages: Anthropic.MessageParam[], emit: (e: CopilotEvent) => void): Promise<string> {
   const t0 = performance.now();
+  let answer = "";
   const anthropic = await llm();
   const cites: Record<string, Source> = {};
   const tags = new Map<string, string>();
@@ -136,16 +174,18 @@ export async function runCopilot(messages: Anthropic.MessageParam[], emit: (e: C
     return tags.get(slug)!;
   };
 
-  async function runTool(name: string, input: Record<string, unknown>): Promise<string> {
+  async function runTool(name: string, input: Record<string, unknown>, reasoning?: string): Promise<string> {
     const t1 = performance.now();
-    const step = (results: number, returned: { tag: string; title: string }[], method?: "hybrid" | "keyword") =>
-      emit({ type: "step", tool: name, input, results, ms: performance.now() - t1, returned, method });
+    const step = (
+      results: number, returned: { tag: string; title: string; score?: number }[],
+      sanity: ReturnType<typeof sanityCall>, method?: "hybrid" | "keyword",
+    ) => emit({ type: "step", tool: name, input, results, ms: performance.now() - t1, returned, method, sanity, reasoning });
 
     if (name === "search_articles") {
       const q = String(input.query ?? "").slice(0, 300);
-      const { rows, method } = await searchArticles(q);
+      const { rows, method, sanity } = await searchArticles(q);
       const out = rows.filter((r) => r.slug).map((r) => ({ tag: tagFor(r), r }));
-      step(out.length, out.map(({ tag, r }) => ({ tag, title: r.title ?? "" })), method);
+      step(out.length, out.map(({ tag, r }) => ({ tag, title: r.title ?? "", score: r._score })), sanity, method);
       if (!out.length) return "No articles found.";
       return out
         .map(({ tag, r }) =>
@@ -153,20 +193,21 @@ export async function runCopilot(messages: Anthropic.MessageParam[], emit: (e: C
         .join("\n\n");
     }
     if (name === "read_article") {
-      const a = await client.fetch(READ_ARTICLE, { slug: String(input.slug ?? "") });
+      const params = { slug: String(input.slug ?? "") };
+      const a = await groq<READ_ARTICLE_RESULT>("sanity-read-article", READ_ARTICLE, params);
       if (!a?.slug) {
-        step(0, []);
+        step(0, [], sanityCall(READ_ARTICLE, params));
         return "No article with that slug.";
       }
       const tag = tagFor(a);
-      step(1, [{ tag, title: a.title ?? "" }]);
+      step(1, [{ tag, title: a.title ?? "" }], sanityCall(READ_ARTICLE, params));
       const related = (a.related ?? []).map((r) => `${r.title} (slug: ${r.slug})`).join("; ");
       return `[${tag}] ${a.title} (category: ${a.category ?? "none"}, tags: ${(a.tags ?? []).join(", ") || "none"})\n` +
         `Summary: ${a.summary ?? "-"}\n\n${(a.text ?? "").slice(0, 6000)}\n\nRelated: ${related || "none"}`;
     }
     if (name === "list_categories") {
-      const cats = await client.fetch(LIST_CATEGORIES);
-      step(cats.length, []);
+      const cats = await groq<LIST_CATEGORIES_RESULT>("sanity-list-categories", LIST_CATEGORIES, {});
+      step(cats.length, cats.map((c) => ({ tag: "", title: `${c.title} (${c.articles.length})` })), sanityCall(LIST_CATEGORIES, {}));
       return cats
         .map((c) => `${c.title}: ${c.description ?? ""}\n${c.articles.map((a) => `- ${a.title} (slug: ${a.slug})`).join("\n") || "- (no articles)"}`)
         .join("\n\n");
@@ -180,13 +221,24 @@ export async function runCopilot(messages: Anthropic.MessageParam[], emit: (e: C
       emit({ type: "notice", message: "Stopped early to stay within the time limit. Try a narrower question." });
       break;
     }
-    const stream = anthropic.messages.stream({ model: MODEL, max_tokens: MAX_TOKENS, system: SYSTEM, tools: TOOLS, messages: convo });
+    const gen = startObservation("generate-response", {
+      model: MODEL, modelParameters: { max_tokens: MAX_TOKENS }, input: promptOf(SYSTEM, convo, TOOLS), metadata: { turn },
+    }, { asType: "generation" });
+    const stream = anthropic.messages.stream({ model: MODEL, max_tokens: MAX_TOKENS, system: SYSTEM, tools: TOOLS, messages: [...convo] });
     stream.on("text", (delta) => emit({ type: "text", delta }));
-    const msg = await stream.finalMessage();
+    let msg: Anthropic.Message;
+    try {
+      msg = await stream.finalMessage();
+    } catch (e) {
+      gen.update({ level: "ERROR", statusMessage: String((e as Error).message).slice(0, 500) }).end();
+      throw e;
+    }
+    gen.update({ output: assistantMessage(msg.content), ...usageOf(msg.usage), metadata: { turn, stopReason: msg.stop_reason } }).end();
     console.log(JSON.stringify({ copilot: "turn", turn, model: MODEL, stop: msg.stop_reason, in: msg.usage.input_tokens, out: msg.usage.output_tokens }));
     convo.push({ role: "assistant", content: msg.content });
 
     if (msg.stop_reason !== "tool_use") {
+      answer = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
       if (msg.stop_reason === "max_tokens") emit({ type: "notice", message: "The answer hit the length limit. Ask a follow-up to continue." });
       break;
     }
@@ -194,19 +246,28 @@ export async function runCopilot(messages: Anthropic.MessageParam[], emit: (e: C
       emit({ type: "notice", message: "Stopped after several searches without a final answer. Try a narrower question." });
       break;
     }
+    const reasoning = msg.content.flatMap((b) => (b.type === "text" ? [b.text.trim()] : [])).filter(Boolean).join("\n") || undefined;
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const block of msg.content) {
       if (block.type !== "tool_use") continue;
-      let text: string;
-      try {
-        text = await runTool(block.name, block.input as Record<string, unknown>);
-      } catch (e) {
-        text = `Tool error: ${(e as Error).message}`;
-      }
+      const input = block.input as Record<string, unknown>;
+      const text = await startActiveObservation(block.name, async (obs) => {
+        obs.update({ input, metadata: { toolCallId: block.id, turn } });
+        let out: string;
+        try {
+          out = await runTool(block.name, input, reasoning);
+        } catch (e) {
+          out = `Tool error: ${(e as Error).message}`;
+          obs.update({ level: "ERROR", statusMessage: out.slice(0, 500) });
+        }
+        obs.update({ output: out });
+        return out;
+      }, { asType: "tool" });
       results.push({ type: "tool_result", tool_use_id: block.id, content: text });
     }
     convo.push({ role: "user", content: results });
   }
   emit({ type: "citations", items: cites });
   emit({ type: "done", seconds: (performance.now() - t0) / 1000 });
+  return answer;
 }

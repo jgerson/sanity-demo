@@ -73,7 +73,28 @@ An "Ask AI" panel answers questions from the knowledge base and cites the articl
 - `web/src/lib/copilot.ts`: Claude with three tools (`search_articles`, `read_article`, `list_categories`), all GROQ queries against Sanity. Search is hybrid: Sanity Dataset Embeddings (`text::semanticSimilarity`) plus keyword matching, with a keyword-only fallback.
 - `web/src/app/api/copilot/route.ts`: streams the answer as NDJSON; behind the password gate, with limits on history, steps, tokens and time.
 - `web/src/components/Copilot.tsx`: the chat panel.
+- Each step in the panel shows the tool Claude called, its arguments, the exact GROQ query and parameters sent to Sanity (dataset and endpoint), and what came back with scores.
 - Model access goes through Vercel AI Gateway using the deployment's OIDC token, so no model key is stored. Locally, set `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` in `web/.env.local` to use it.
+
+## Search modes
+
+`/search` has three modes, all plain GROQ against the Content Lake:
+
+- **Keyword (BM25)**: `match` with prefix wildcards inside `score()`, which ranks by BM25; titles boosted 3×, tags 2×. Only matching articles are returned. Default.
+- **Semantic**: `text::semanticSimilarity()` inside `score()`, using Sanity Dataset Embeddings. Ranks every article by meaning and never filters.
+- **Hybrid**: both in one `score()`, keyword weighted 0.5. The copilot's search tool uses this.
+
+Semantic and hybrid queries count against Sanity's monthly semantic-query quota. The results page shows the GROQ it ran.
+
+## Tracing (Langfuse)
+
+Set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` (for example `https://us.cloud.langfuse.com`) to send traces; without them tracing is off.
+
+- Each copilot question: an agent trace with a generation per Claude call (prompt, tool definitions, response, tokens), a tool observation per tool call, and inside it a retriever observation with the GROQ query, parameters, dataset, timing and returned slugs and scores.
+- Each site search: a trace tagged `site-search` and the mode, with the same retriever observation.
+- Sessions: a copilot conversation (until "New chat") is one session, from an anonymous ID the chat panel sends. A visitor's searches are one session, from an anonymous `kb_visit` cookie set in `proxy.ts` that expires after 30 idle minutes. Neither identifies anyone.
+
+The setup follows the pattern in `web/src/lib/langfuse-setup.ts` and `web/src/lib/langfuse.ts`.
 
 ## Datasets and content licence
 

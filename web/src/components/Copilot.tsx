@@ -8,7 +8,9 @@ import remarkGfm from "remark-gfm";
 
 type Source = { slug: string; title: string; category: string | null; summary: string | null };
 type Step = { tool: string; input: Record<string, unknown>; results: number; ms: number;
-  returned: { tag: string; title: string }[]; method?: "hybrid" | "keyword" };
+  returned: { tag: string; title: string; score?: number }[]; method?: "hybrid" | "keyword";
+  sanity: { endpoint: string; dataset: string; groq: string; params: Record<string, unknown>; fallbackReason?: string };
+  reasoning?: string };
 type Turn = { q: string; answer: string; steps: Step[]; cites: Record<string, Source>; pending: boolean;
   seconds?: number; error?: string; notice?: string; finished?: boolean };
 
@@ -55,6 +57,8 @@ export function Copilot() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const busy = turns.some((t) => t.pending);
+  // Anonymous ID for this conversation; Langfuse groups its questions into one session. "New chat" starts a new one.
+  const conversation = useRef("");
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -80,9 +84,10 @@ export function Copilot() {
     setTurns((ts) => [...ts, { q, answer: "", steps: [], cites: {}, pending: true }]);
     const update = (fn: (t: Turn) => Turn) => setTurns((ts) => ts.map((t, i) => (i === idx ? fn(t) : t)));
     try {
+      if (!conversation.current || history.length === 0) conversation.current = crypto.randomUUID();
       const res = await fetch("/api/copilot", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: [...history, { role: "user", content: q }] }),
+        body: JSON.stringify({ messages: [...history, { role: "user", content: q }], conversationId: conversation.current }),
       });
       if (res.redirected || !res.headers.get("content-type")?.includes("ndjson")) {
         const err = await res.json().catch(() => null);
@@ -140,7 +145,7 @@ export function Copilot() {
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10"><Sparkle className="h-4 w-4 text-sun" /></span>
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold">Ask the Knowledge Base</h2>
-              <p className="text-xs text-brand-100">Answers cite the articles they come from</p>
+              <p className="text-xs text-brand-100">Claude · tools query Sanity with GROQ · answers cite articles</p>
             </div>
             {turns.length > 0 && !busy && (
               <button type="button" onClick={() => setTurns([])} className="rounded-md px-2 py-1 text-xs text-brand-100 hover:bg-white/10">
@@ -173,14 +178,19 @@ export function Copilot() {
               <div key={i}>
                 <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-brand-600 px-3.5 py-2.5 text-sm text-white">{t.q}</div>
                 {t.steps.length > 0 && (
-                  <ol className="mt-3 space-y-1">
-                    {t.steps.map((s, j) => <StepRow key={j} step={s} />)}
-                  </ol>
+                  <div className="mt-3">
+                    <p className="mb-1.5 text-[11px] font-medium text-zinc-500">
+                      Tool calls · Claude → Sanity ({t.steps.length}) <span className="text-zinc-400">· click a step for details</span>
+                    </p>
+                    <ol className="space-y-1.5">
+                      {t.steps.map((s, j) => <StepRow key={j} step={s} index={j + 1} />)}
+                    </ol>
+                  </div>
                 )}
                 {t.pending && !t.answer && (
                   <p className="mt-3 inline-flex items-center gap-2 text-xs text-zinc-500">
                     <span className="h-3 w-3 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-                    {t.steps.length ? "Reading the articles" : "Thinking"}
+                    {t.steps.length ? "Reading Sanity's results" : "Claude is choosing a tool"}
                   </p>
                 )}
                 {t.answer && <Answer text={t.answer} cites={t.cites} />}
@@ -217,32 +227,90 @@ export function Copilot() {
   );
 }
 
-function StepRow({ step }: { step: Step }) {
-  const label =
-    step.tool === "search_articles" ? <>Searched for <b className="font-medium text-zinc-700 dark:text-zinc-300">“{String(step.input.query)}”</b></>
-    : step.tool === "read_article" ? <>Read <b className="font-medium text-zinc-700 dark:text-zinc-300">{step.returned[0]?.title ?? String(step.input.slug)}</b></>
-    : <>Listed the categories</>;
+const TOOL_LABEL: Record<string, string> = {
+  search_articles: "Search articles",
+  read_article: "Read article",
+  list_categories: "List categories",
+};
+
+function StepRow({ step, index }: { step: Step; index: number }) {
+  const mode =
+    step.tool === "search_articles"
+      ? step.method === "keyword" ? "Keyword (BM25) fallback" : "Hybrid: semantic + BM25"
+      : "GROQ lookup";
+  const summary =
+    step.tool === "search_articles" ? <>“{String(step.input.query)}”</>
+    : step.tool === "read_article" ? <>{step.returned[0]?.title ?? String(step.input.slug)}</>
+    : <>all categories</>;
   return (
-    <li className="text-xs text-zinc-500">
+    <li className="rounded-xl border border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-800 dark:bg-zinc-950">
       <details className="group">
-        <summary className="flex cursor-pointer list-none gap-2 [&::-webkit-details-marker]:hidden">
-          <span aria-hidden="true" className="mt-px text-brand-500">↳</span>
-          <span className="flex-1">
-            {label}
-            <span className="tabular-nums">
-              {step.tool === "search_articles" && `, ${step.results} results${step.method === "keyword" ? " (keywords only)" : ""}`}, {Math.round(step.ms)} ms
+        <summary className="flex cursor-pointer list-none items-start gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
+          <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-md bg-brand-600 font-mono text-[10px] font-bold text-white">{index}</span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="font-semibold text-zinc-800 dark:text-zinc-200">{TOOL_LABEL[step.tool] ?? step.tool}</span>
+              <span className="rounded bg-[#f03e2f]/10 px-1.5 py-px font-mono text-[10px] font-semibold text-[#d1301f] dark:text-[#ff8a7f]">Sanity · GROQ</span>
+              <span className="rounded bg-brand-50 px-1.5 py-px text-[10px] font-medium text-brand-700 dark:bg-brand-950 dark:text-brand-200">{mode}</span>
+            </span>
+            <span className="mt-0.5 block truncate text-zinc-600 dark:text-zinc-400">{summary}</span>
+            <span className="block tabular-nums text-zinc-400">
+              {step.results} {step.results === 1 ? "result" : "results"} · {Math.round(step.ms)} ms · dataset {step.sanity.dataset}
             </span>
           </span>
+          <span aria-hidden="true" className="mt-1 text-zinc-400 transition-transform group-open:rotate-90">›</span>
         </summary>
-        {step.returned.length > 0 && (
-          <ul className="mt-1 ml-5 space-y-0.5">
-            {step.returned.map((r) => (
-              <li key={r.tag}><span className="font-mono text-brand-600 dark:text-brand-200">{r.tag}</span> {r.title}</li>
-            ))}
-          </ul>
-        )}
+        <div className="space-y-3 border-t border-zinc-200 px-3 py-3 dark:border-zinc-800">
+          {step.reasoning && (
+            <Section title="Claude's note before calling the tool">
+              <p className="whitespace-pre-wrap text-zinc-600 dark:text-zinc-400">{step.reasoning}</p>
+            </Section>
+          )}
+          <Section title={`1 · Claude called the tool ${step.tool}`}>
+            <Code>{JSON.stringify(step.input, null, 2)}</Code>
+          </Section>
+          <Section title="2 · Our server sent this GROQ query to Sanity">
+            <p className="mb-1 break-all text-[11px] text-zinc-500">{step.sanity.endpoint}</p>
+            <Code dark>{step.sanity.groq}</Code>
+            <p className="mt-1.5 mb-1 text-[11px] text-zinc-500">Parameters</p>
+            <Code>{JSON.stringify(step.sanity.params, null, 2)}</Code>
+            {step.sanity.fallbackReason && (
+              <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300">Semantic search failed ({step.sanity.fallbackReason}), so this used keywords only.</p>
+            )}
+          </Section>
+          {step.returned.length > 0 && (
+            <Section title="3 · Sanity returned, and Claude read">
+              <ul className="space-y-0.5">
+                {step.returned.map((r, i) => (
+                  <li key={r.tag || i} className="flex gap-2">
+                    {r.tag && <span className="w-6 shrink-0 font-mono text-brand-600 dark:text-brand-200">{r.tag}</span>}
+                    <span className="min-w-0 flex-1 text-zinc-700 dark:text-zinc-300">{r.title}</span>
+                    {typeof r.score === "number" && <span className="shrink-0 font-mono tabular-nums text-zinc-400">{r.score.toFixed(2)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+        </div>
       </details>
     </li>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function Code({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
+  return (
+    <pre className={`overflow-x-auto rounded-lg p-2 font-mono text-[11px] leading-relaxed ${dark ? "bg-zinc-950 text-zinc-100" : "bg-white text-zinc-800 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-800"}`}>
+      {children}
+    </pre>
   );
 }
 
