@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { after } from "next/server";
+import { after, connection } from "next/server";
 import { Suspense } from "react";
 import { ArticleCard } from "@/components/ArticleCard";
 import { SearchForm } from "@/components/SearchForm";
@@ -32,6 +32,8 @@ const tidy = (groq: string) => groq.replace(/^\n+|\s+$/g, "").replace(/^ {2}/gm,
 
 // One Langfuse trace per search (when keys are set): a retriever observation with the exact GROQ and the results.
 async function runSearch(query: string, mode: SearchMode) {
+  // Tracing creates random span IDs, so this must render per request, never during prerendering.
+  await connection();
   const plan = searchPlan(query, mode);
   const { dataset, projectId, apiVersion } = client.config();
   const endpoint = `https://${projectId}.apicdn.sanity.io/v${apiVersion}/data/query/${dataset}`;
