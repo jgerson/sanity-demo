@@ -10,9 +10,10 @@ A personal learning project: a small knowledge base built with [Sanity](https://
 
 ## How it works
 
-![Diagram: the Studio publishes content to Sanity's Content Lake and the Next.js site reads it; code goes from the local repo to GitHub to Vercel, and the Studio is deployed separately with npx sanity deploy](docs/architecture.svg)
+![Diagram: you edit in Sanity Studio, which publishes to the Content Lake, whose two datasets are private. On Vercel, the password-protected Next.js site reads the Content Lake with a server-only Viewer token; the Ask AI copilot reaches Claude through Vercel AI Gateway and runs Claude's tool calls against the Content Lake as GROQ. The copilot and site search send traces and sessions to Langfuse. Code goes from your Mac to GitHub to Vercel; the Studio is deployed separately with npx sanity deploy](docs/architecture.svg)
 
-- **Content** (top): editors work in the Studio, which writes to the Content Lake. The site only reads published content from it, with GROQ queries cached for about a minute. Publishing needs no deploy.
+- **Content** (top): editors work in the Studio, which writes to the Content Lake. The site only reads published content from it, with a server-only Viewer token and GROQ queries cached for about a minute. Publishing needs no deploy.
+- **Copilot** (right): the Ask AI panel calls Claude through Vercel AI Gateway; each tool Claude calls becomes a GROQ query against the Content Lake. Copilot questions and site searches are traced in Langfuse.
 - **Code** (bottom): pushing to `main` on GitHub makes Vercel rebuild and serve the site from `web/`.
 - **Dashed arrow**: the Studio is not deployed by GitHub or Vercel. After changing anything in `studio/` (schema, config, plugins), run `npx sanity deploy` from `studio/` to build it locally and upload it to Sanity's hosting.
 
@@ -127,7 +128,7 @@ Secrets are stored as sensitive environment variables in the Vercel project and,
 
 Dataset visibility: a public dataset lets anyone with the project ID read its published documents through the API, and run semantic queries against the project's quota. With the token set, the dataset can be private: `npx sanity dataset visibility set <dataset> private` (from `studio/`). The Studio is unaffected, because editors sign in.
 
-Current state: `nextcloud` (the live site) is **private**, so the site reads it with the token and anonymous API queries return nothing. `production` is still public. Images and files are public in either case; only documents are protected.
+Current state: both datasets (`nextcloud` for the live site, `production` for previews and local development) are **private**, so the site reads them with the token and anonymous API queries return nothing. Running the site locally therefore needs `SANITY_API_READ_TOKEN` in `web/.env.local`. Images and files stay public; only documents are protected.
 
 ## Password gate
 
