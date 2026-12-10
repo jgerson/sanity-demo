@@ -13,7 +13,10 @@ export async function POST(req: Request) {
   if (!copilotEnabled) {
     return Response.json({ error: "The copilot is off on this deployment." }, { status: 503 });
   }
-  const body = (await req.json().catch(() => null)) as { messages?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { messages?: unknown; conversationId?: unknown } | null;
+  // Groups a conversation's questions into one Langfuse session. Only a UUID is accepted; it identifies no one.
+  const sessionId =
+    typeof body?.conversationId === "string" && /^[0-9a-f-]{36}$/i.test(body.conversationId) ? `copilot-${body.conversationId}` : undefined;
   const raw = Array.isArray(body?.messages) ? body.messages : [];
   // Plain text turns only, recent ones, capped in length: the browser can't inject tool results or huge prompts.
   const messages: Anthropic.MessageParam[] = raw
@@ -33,7 +36,7 @@ export async function POST(req: Request) {
     async start(controller) {
       const emit = (e: CopilotEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
       try {
-        await newTrace({ tags: ["copilot"], metadata: { dataset: process.env.NEXT_PUBLIC_SANITY_DATASET } }, () => runCopilot(messages, emit));
+        await newTrace({ tags: ["copilot"], sessionId, metadata: { dataset: process.env.NEXT_PUBLIC_SANITY_DATASET } }, () => runCopilot(messages, emit));
       } catch (e) {
         console.error(JSON.stringify({ copilot: "error", error: String(e).slice(0, 500) }));
         emit({ type: "error", message: "The copilot ran into a problem. Please try again." });

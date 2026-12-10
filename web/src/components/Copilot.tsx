@@ -57,6 +57,8 @@ export function Copilot() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const busy = turns.some((t) => t.pending);
+  // Anonymous ID for this conversation; Langfuse groups its questions into one session. "New chat" starts a new one.
+  const conversation = useRef("");
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -82,9 +84,10 @@ export function Copilot() {
     setTurns((ts) => [...ts, { q, answer: "", steps: [], cites: {}, pending: true }]);
     const update = (fn: (t: Turn) => Turn) => setTurns((ts) => ts.map((t, i) => (i === idx ? fn(t) : t)));
     try {
+      if (!conversation.current || history.length === 0) conversation.current = crypto.randomUUID();
       const res = await fetch("/api/copilot", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: [...history, { role: "user", content: q }] }),
+        body: JSON.stringify({ messages: [...history, { role: "user", content: q }], conversationId: conversation.current }),
       });
       if (res.redirected || !res.headers.get("content-type")?.includes("ndjson")) {
         const err = await res.json().catch(() => null);
